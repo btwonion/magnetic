@@ -61,4 +61,4 @@ Yes. It was renamed to Magnetic in version 3.2.0.
 
 ## Support
 
-If you need help with any of my mods, just join my [discord server](https://nyon.dev/discord).
+If you need help with any of my mods, just join my [discord server](https://nyon.dev/discord?utm_source=magnetic).
