@@ -40,12 +40,13 @@ repositories {
 
 paperweight.reobfArtifactConfiguration = io.papermc.paperweight.userdev.ReobfArtifactConfiguration.MOJANG_PRODUCTION
 
-val paperLibrary: Configuration by configurations.creating
+val paperLibrary = configurations.create("paperLibrary")
 configurations.implementation { extendsFrom(paperLibrary) }
 
-val bundledCommon: Configuration by configurations.creating {
+val bundledCommon = configurations.create("bundledCommon") {
     isTransitive = false
 }
+configurations.compileOnly { extendsFrom(bundledCommon) }
 
 dependencies {
     paperweight.paperDevBundle(mcVersion)
@@ -53,7 +54,6 @@ dependencies {
     paperLibrary("org.jetbrains.kotlin:kotlin-stdlib:${libs.versions.kotlin.get()}")
     paperLibrary(libs.konfig)
     paperLibrary(libs.kotlinx.serialization.json)
-    implementation(project(":common")) { isTransitive = false }
     bundledCommon(project(":common"))
 
     compileOnly("de.miraculixx:veinminer:2.4.7")

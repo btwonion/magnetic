@@ -25,3 +25,12 @@ type = "${yacl_type}"
 versionRange = "[${yacl},)"
 ordering = "NONE"
 side = "CLIENT"
+
+[[mixins]]
+config = "magnetic.mixins.json"
+
+[[mixins]]
+config = "magnetic.compat.mixins.json"
+
+[[accessTransformers]]
+file = "accesstransformer.cfg"

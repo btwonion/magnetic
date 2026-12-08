@@ -59,10 +59,13 @@ public class MagneticBootstrapper implements PluginBootstrap {
 
         final TypedKey<Enchantment> MAGNETIC = TypedKey.create(RegistryKey.ENCHANTMENT, Key.key("magnetic:magnetic"));
 
-        //? if >=1.21.6
+        //? if >=26.4 {
+        /*var enchantmentRegistration = RegistryEvents.compose(RegistryKey.ENCHANTMENT);
+        *///?} else if >=1.21.6 {
         var enchantmentRegistration = RegistryEvents.ENCHANTMENT.compose();
-        //? if <1.21.6
-        //var enchantmentRegistration = RegistryEvents.ENCHANTMENT.freeze();
+        //?} else {
+        /*var enchantmentRegistration = RegistryEvents.ENCHANTMENT.freeze();
+        *///?}
 
         manager.registerEventHandler(enchantmentRegistration
             .newHandler(event -> event.registry()

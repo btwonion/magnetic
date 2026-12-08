@@ -49,9 +49,8 @@ when verification fails.
 Logic shared by the mod and the Paper plugin is tested in
 `common/src/test/kotlin` with plain JUnit and no Minecraft classes. Mod-only
 JVM tests are stored in `mod/src/test/kotlin`. Stonecutter preprocesses this
-source set for every target. Fabric uses Modstitch's loader-aware JUnit
-environment; NeoForge deliberately uses plain JUnit so its suite remains
-compatible with every supported loader version.
+source set for every target and runs on plain JUnit for both loaders without
+bootstrapping Minecraft.
 
 Prefer JVM tests for:
 
@@ -155,10 +154,11 @@ Headless gameplay coverage intentionally follows the latest supported target;
 JUnit and compilation coverage still run for every registered target. When a
 new latest Minecraft version is added:
 
-1. Update the `mcVersionName` guards around GameTest source-set configuration
-   in `mod/build.gradle.kts`.
-2. Update the Fabric and NeoForge project paths used by `testGameLatest` in the
-   root `build.gradle.kts`.
+1. Move `vers.gameTests=true` from the previous latest Fabric and NeoForge
+   targets' `gradle.properties` to the new ones. `mod/build.gradle.kts` and
+   the root `testGameLatest` task follow that property.
+2. Update the GameTest entries of the CI matrix in
+   `.github/workflows/build-commit.yml`.
 3. Compile both GameTest source sets.
 4. Adapt the thin loader registration classes if either loader changed its
    GameTest API. Keep the assertions in `gametestCommon` when vanilla APIs
