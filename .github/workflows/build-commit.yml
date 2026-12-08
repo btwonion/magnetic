@@ -2,13 +2,14 @@ name: build-commit
 
 on:
   push:
+    branches:
+      - master
     paths-ignore:
       - "README.md"
       - "LICENSE"
       - ".gitignore"
       - "changelog.md"
       - ".editorconfig"
-      - "../../fabric/src/*/resources/lang/*"
   pull_request:
     paths-ignore:
       - "README.md"
@@ -16,7 +17,6 @@ on:
       - ".gitignore"
       - "changelog.md"
       - ".editorconfig"
-      - "../../fabric/src/*/resources/lang/*"
   workflow_dispatch:
 
 jobs:
@@ -35,12 +35,14 @@ jobs:
           - { project: mod, target: 26.1.2-neoforge }
           - { project: mod, target: 26.2-fabric }
           - { project: mod, target: 26.2-neoforge }
-          - { project: mod, target: 26.3-fabric, gametest: true }
-          - { project: mod, target: 26.3-neoforge, gametest: true }
-          - { project: mod, target: 26.4-fabric }
+          - { project: mod, target: 26.3-fabric }
+          - { project: mod, target: 26.3-neoforge }
+          - { project: mod, target: 26.4-fabric, gametest: true }
+          - { project: mod, target: 26.4-neoforge, gametest: true }
           - { project: paper, target: 1.21.1, gametest: true }
           - { project: paper, target: 1.21.6, gametest: true }
           - { project: paper, target: 26.1, gametest: true }
+          - { project: paper, target: 26.4, gametest: true }
 
     steps:
       - uses: actions/checkout@v7

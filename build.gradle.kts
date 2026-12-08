@@ -1,6 +1,4 @@
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
+import groovy.json.JsonOutput
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -8,22 +6,15 @@ import java.net.http.HttpResponse
 import java.time.Instant
 
 plugins {
-    alias(libs.plugins.kotlin)
-    alias(libs.plugins.kotlinx.serialization)
-}
-
-buildscript {
-    dependencies {
-        classpath("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
-    }
-}
-
-repositories {
-    mavenCentral()
+    alias(libs.plugins.kotlin) apply false
+    alias(libs.plugins.kotlinx.serialization) apply false
+    id("me.modmuss50.mod-publish-plugin")
 }
 
 val modTargets = project(":mod").subprojects
 val paperTargets = project(":paper").subprojects
+
+configureMagneticGithubRelease()
 
 tasks {
     register("testFast") {
@@ -36,8 +27,7 @@ tasks {
     register("testGameLatest") {
         group = "verification"
         description = "Run headless gameplay tests on the latest Fabric and NeoForge targets"
-        dependsOn(":mod:26.3-fabric:runGameTest")
-        dependsOn(":mod:26.3-neoforge:runGameTest")
+        dependsOn(modTargets.filter { it.findProperty("vers.gameTests") == "true" }.map { "${it.path}:runGameTest" })
     }
 
     register("testGamePaper") {
@@ -56,7 +46,7 @@ tasks {
 
     register("releaseAllPlatforms") {
         group = "publishing"
-
+        description = "Publish every target to one GitHub release, Modrinth, CurseForge and Maven"
         dependsOn((modTargets + paperTargets).map { "${it.path}:release" })
     }
 
@@ -74,37 +64,34 @@ tasks {
         onlyIf("DISCORD_WEBHOOK and DISCORD_ROLE_ID are set") { webhookUrl.isPresent && roleId.isPresent }
 
         doLast {
-            fun field(name: String, value: String, inline: Boolean) = buildJsonObject {
-                put("name", name)
-                put("value", value)
-                put("inline", inline)
-            }
+            fun field(name: String, value: String, inline: Boolean) =
+                mapOf("name" to name, "value" to value, "inline" to inline)
 
-            val embed = buildJsonObject {
-                put("title", title)
-                put("description", "# Changelog\n${changelog.readText()}")
-                put("timestamp", Instant.now().toString())
-                put("color", 0xff0080)
-                put("fields", JsonArray(listOf(
+            val embed = mapOf(
+                "title" to title,
+                "description" to "# Changelog\n${changelog.readText()}",
+                "timestamp" to Instant.now().toString(),
+                "color" to 0xff0080,
+                "fields" to listOf(
                     field("Fabric & NeoForge versions", modVersions, false),
                     field("Paper versions", paperVersions, false),
                     field("Supported loaders", "Fabric, Quilt, NeoForge, Paper, Folia, PurPur", false),
                     field("Modrinth", "https://modrinth.com/mod/magnetic", true),
                     field("CurseForge", "https://www.curseforge.com/minecraft/mc-mods/magnetic-telekinesis", true),
-                    field("GitHub", "https://github.com/btwonion/magnetic", true)
-                )))
-            }
-            val message = buildJsonObject {
-                put("username", notifierName)
-                put("avatar_url", "https://raw.githubusercontent.com/btwonion/magnetic/master/mod/src/main/resources/assets/magnetic/icon.png")
-                put("content", "<@&${roleId.get()}>")
-                put("embeds", JsonArray(listOf(embed)))
-            }
+                    field("GitHub", "https://github.com/${Magnetic.GITHUB_REPO}", true)
+                )
+            )
+            val message = mapOf(
+                "username" to notifierName,
+                "avatar_url" to "https://raw.githubusercontent.com/${Magnetic.GITHUB_REPO}/master/mod/src/main/resources/assets/magnetic/icon.png",
+                "content" to "<@&${roleId.get()}>",
+                "embeds" to listOf(embed)
+            )
 
             HttpClient.newHttpClient().send(
                 HttpRequest.newBuilder(URI.create(webhookUrl.get()))
                     .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(message.toString()))
+                    .POST(HttpRequest.BodyPublishers.ofString(JsonOutput.toJson(message)))
                     .build(),
                 HttpResponse.BodyHandlers.ofString()
             )

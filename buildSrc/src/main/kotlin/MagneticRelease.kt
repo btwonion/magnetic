@@ -30,21 +30,34 @@ fun Project.useMagneticVersion(platform: String) {
     version = "$featureVersion-${property("vers.versionName")}+$platform"
 }
 
-/**
- * Publishes [jar] for [loaders] to Modrinth, GitHub and the nyon Maven repository and registers the
- * target's `release` task. [configure] adds platform-specific settings, such as CurseForge or
- * Modrinth dependencies. Requires the mod-publish and maven-publish plugins.
- */
+private fun Project.describeRelease(publish: ModPublishExtension, version: String) = with(publish) {
+    displayName.set("v$version")
+    changelog.set("# v$version\n" + rootProject.file("changelog.md").readText())
+    type.set(if (betaNumber != null) ReleaseType.BETA else ReleaseType.STABLE)
+}
+
+fun Project.configureMagneticGithubRelease() {
+    extensions.configure<ModPublishExtension> {
+        describeRelease(this, featureVersion)
+        version.set(featureVersion)
+
+        github {
+            repository.set(Magnetic.GITHUB_REPO)
+            accessToken.set(providers.environmentVariable("GITHUB_TOKEN"))
+            commitish.set("master")
+            allowEmptyFiles.set(true)
+        }
+    }
+}
+
 fun Project.configureMagneticRelease(
     jar: Provider<RegularFile>,
     loaders: List<String>,
     configure: ModPublishExtension.() -> Unit = {}
 ) {
     extensions.configure<ModPublishExtension> {
-        displayName.set("v${project.version}")
+        describeRelease(this, project.version.toString())
         file.set(jar)
-        changelog.set("# v${project.version}\n" + rootProject.file("changelog.md").readText())
-        type.set(if (betaNumber != null) ReleaseType.BETA else ReleaseType.STABLE)
         modLoaders.addAll(loaders)
 
         modrinth {
@@ -54,9 +67,8 @@ fun Project.configureMagneticRelease(
         }
 
         github {
-            repository.set(Magnetic.GITHUB_REPO)
             accessToken.set(providers.environmentVariable("GITHUB_TOKEN"))
-            commitish.set("master")
+            parent(rootProject.tasks.named("publishGithub"))
         }
 
         configure()
@@ -71,9 +83,7 @@ fun Project.configureMagneticRelease(
             }
         }
         publications.create<MavenPublication>("maven") {
-            groupId = "dev.nyon"
             artifactId = "magnetic"
-            version = project.version.toString()
             from(components["java"])
         }
     }

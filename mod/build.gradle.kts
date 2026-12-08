@@ -1,117 +1,109 @@
-@file:Suppress("SpellCheckingInspection", "UnstableApiUsage", "RedundantNullableReturnType", "AvoidDuplicateDependencies")
+@file:Suppress("SpellCheckingInspection", "UnstableApiUsage")
 
+import dev.isxander.mtk.accessx.AccessFormat
 import me.modmuss50.mpp.platforms.modrinth.ModrinthEnvironment
-import dev.isxander.modstitch.base.moddevgradle.BaseModDevGradleExtension
+import net.fabricmc.loom.api.LoomGradleExtensionAPI
 import net.fabricmc.loom.api.fabricapi.FabricApiExtension
-import org.gradle.api.Task
-import org.gradle.api.tasks.SourceSetContainer
-import org.gradle.api.tasks.TaskProvider
-import org.gradle.api.tasks.testing.Test
-import org.gradle.language.jvm.tasks.ProcessResources
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+import net.neoforged.moddevgradle.dsl.NeoForgeExtension
 import org.slf4j.event.Level
-
-buildscript {
-    // Modstitch depends on an older mod-publish plugin; use only the one buildSrc provides.
-    configurations.classpath {
-        exclude(group = "me.modmuss50", module = "mod-publish-plugin")
-    }
-}
 
 plugins {
     alias(libs.plugins.kotlin)
     alias(libs.plugins.kotlinx.serialization)
+    alias(libs.plugins.loom) apply false
     alias(libs.plugins.moddev) apply false
-    alias(libs.plugins.modstitch)
+    alias(libs.plugins.mtk.propapply)
+    alias(libs.plugins.mtk.commonconf)
+    alias(libs.plugins.mtk.accessx)
     id("me.modmuss50.mod-publish-plugin")
     `maven-publish`
 }
 
-val isFabric = modstitch.isLoom
+val platform = property("modstitch.platform").toString()
+val isFabric = platform.startsWith("fabric-loom")
+val remap = platform == "fabric-loom-remap"
 val loader = if (isFabric) "fabric" else "neoforge"
 val mcVersion = property("vers.mcVersion").toString()
 val mcVersionName = property("vers.versionName").toString()
-val generatedResources =
-    rootProject.layout.projectDirectory.dir("mod/generated/$mcVersionName")
+val gameTests = findProperty("vers.gameTests") == "true"
+val generatedResources = rootProject.layout.projectDirectory.dir("mod/generated/$mcVersionName")
+val classTweaker = rootProject.layout.projectDirectory.file("mod/src/main/resources/magnetic.classtweaker")
 useMagneticVersion(loader)
 
 val fabricLoader = libs.versions.fabric.loader.get()
 val fabricLanguageKotlin = "${libs.versions.fabric.language.kotlin.get()}${libs.versions.kotlin.get()}"
 
+fun dep(id: String): String? = findProperty("vers.deps.$id")?.toString()
+
+val bundledCommon = configurations.create("bundledCommon") {
+    isTransitive = false
+}
+configurations.compileOnly { extendsFrom(bundledCommon) }
+configurations.runtimeClasspath { extendsFrom(bundledCommon) }
+
 base {
-    archivesName.set(rootProject.name)
+    archivesName = rootProject.name
 }
 
-modstitch {
-    minecraftVersion = mcVersion
-    classTweaker.set(rootProject.layout.projectDirectory.file("mod/src/main/resources/magnetic.classtweaker"))
-    if (isFabric) unitTesting()
+java {
+    withSourcesJar()
+}
 
-    metadata {
-        modId = property("modId").toString()
-        modName = property("modId").toString()
-        modDescription = property("description").toString()
-        modGroup = project.group.toString()
-        modVersion = project.version.toString()
-        modLicense = "GNU General Public License v3.0"
-        modAuthor = "btwonion"
-
-        replacementProperties.put("github", Magnetic.GITHUB_REPO)
-        replacementProperties.put("icon", "assets/magnetic/icon.png")
-        replacementProperties.put("icon_key", if (stonecutter.eval(mcVersion, ">=26.3")) "iconFile" else "logoFile")
-        replacementProperties.put("mc", property("vers.mcVersionRange").toString())
-        replacementProperties.put("fabric_loader", fabricLoader)
-        replacementProperties.put("flk", fabricLanguageKotlin)
-        (prop("vers.deps.fapiMin") { it } ?: prop("vers.deps.fapi") { it })?.let { replacementProperties.put("fapi", it) }
-        prop("vers.deps.yacl") { replacementProperties.put("yacl", it) }
-        prop("vers.deps.modMenu") { replacementProperties.put("modmenu", it) }
-    }
-
-    loom {
-        fabricLoaderVersion = fabricLoader
-        configureLoom {
-            runConfigs.all {
-                ideConfigGenerated(false)
-            }
-        }
-    }
-
-    moddevgradle {
-        prop("vers.deps.fml") { neoForgeVersion = it }
-    }
-
-    mixin {
-        addMixinsToModManifest = true
-        configs.register("magnetic")
-        configs.register("magnetic.compat")
-    }
+kotlin {
+    jvmToolchain(if (stonecutter.eval(mcVersion, ">=26.1")) 25 else 21)
 }
 
 stonecutter {
-    constants["fabric"] = isFabric
-    constants["neoforge"] = !isFabric
+    constants.match(loader, "fabric", "neoforge")
+}
+
+commonconf {
+    minecraftVersion = mcVersion
+    loaderVersion = if (isFabric) fabricLoader else property("vers.deps.fml").toString()
+}
+
+if (!isFabric) {
+    val accessTransformer = accessx.convert("accessTransformer") {
+        inputFiles.from(classTweaker)
+        outputFormat = AccessFormat.AT
+    }
+    commonconf.accessxFiles.from(accessTransformer.flatMap { it.outputFile })
+} else if (!remap) {
+    commonconf.accessxFiles.from(classTweaker)
+}
+
+if (remap) {
+    val loom = extensions.getByType<LoomGradleExtensionAPI>()
+    dependencies {
+        "minecraft"("com.mojang:minecraft:$mcVersion")
+        "mappings"(loom.officialMojangMappings())
+        "modImplementation"("net.fabricmc:fabric-loader:$fabricLoader")
+    }
+    configurations.named("include") { extendsFrom(configurations.ccJarInJar.get()) }
 }
 
 if (isFabric) {
+    extensions.configure<LoomGradleExtensionAPI> {
+        runConfigs.all { generateRunConfig = false }
+    }
+
     extensions.configure<FabricApiExtension> {
         configureDataGeneration {
+            modId = property("modId").toString()
             client = true
             outputDirectory = generatedResources.asFile
         }
-        if (mcVersionName == "26.3") {
-            configureTests {
-                createSourceSet = true
-                modId = "magnetic_test"
-                enableGameTests = true
-                enableClientGameTests = false
-                eula = true
-            }
+        if (gameTests) configureTests {
+            createSourceSet = true
+            modId = "magnetic_test"
+            enableGameTests = true
+            enableClientGameTests = false
+            eula = true
         }
     }
 
-    if (mcVersionName == "26.3") {
-        extensions.getByType<SourceSetContainer>().named("gametest") {
+    if (gameTests) {
+        sourceSets.named("gametest") {
             java.setSrcDirs(listOf(
                 rootProject.file("mod/src/gametestCommon/java"),
                 rootProject.file("mod/src/gametestFabric/java")
@@ -122,199 +114,144 @@ if (isFabric) {
             ))
         }
 
-        // Loom normally attaches runGameTest to test. Keep the fast JVM layer
-        // separate; the root testGameLatest/testAll tasks invoke it explicitly.
-        tasks.named<Test>("test") {
-            setDependsOn(dependsOn.filterNot {
-                it == "runGameTest" ||
-                    (it as? Task)?.name == "runGameTest" ||
-                    (it as? TaskProvider<*>)?.name == "runGameTest"
-            })
+        tasks.check {
+            setDependsOn(dependsOn - "runGameTest")
         }
     }
-
-    tasks.named<ProcessResources>("generateModMetadata") {
-        dependsOn("stonecutterGenerate")
-    }
-}
-
-if (!isFabric && mcVersionName == "26.3") {
-    val sourceSets = extensions.getByType<SourceSetContainer>()
-    val gameTest = sourceSets.create("gameTest") {
-        java.setSrcDirs(listOf(
-            rootProject.file("mod/src/gametestCommon/java"),
-            rootProject.file("mod/src/gametestNeoForge/java")
-        ))
-        resources.setSrcDirs(listOf(
-            rootProject.file("mod/src/gametestCommon/resources"),
-            rootProject.file("mod/src/gametestNeoForge/resources")
-        ))
-        compileClasspath += sourceSets.named("main").get().output
-        runtimeClasspath += output + compileClasspath
-    }
-
-    configurations.named(gameTest.implementationConfigurationName) {
-        extendsFrom(configurations.named("implementation").get())
-    }
-    configurations.named(gameTest.runtimeOnlyConfigurationName) {
-        extendsFrom(configurations.named("runtimeOnly").get())
-    }
-
-    extensions.getByType<BaseModDevGradleExtension>().configureNeoForge {
-        val testMod = mods.register("magnetic_test") {
-            sourceSet(gameTest)
+} else {
+    if (gameTests) {
+        val gameTest = sourceSets.create("gameTest") {
+            java.setSrcDirs(listOf(
+                rootProject.file("mod/src/gametestCommon/java"),
+                rootProject.file("mod/src/gametestNeoForge/java")
+            ))
+            resources.setSrcDirs(listOf(
+                rootProject.file("mod/src/gametestCommon/resources"),
+                rootProject.file("mod/src/gametestNeoForge/resources")
+            ))
+            compileClasspath += sourceSets.main.get().output
+            runtimeClasspath += sourceSets.main.get().output
         }
-        runs.register("gameTest") {
-            type = "gameTestServer"
-            sourceSet = gameTest
-            loadedMods.addAll(mods.named("mod").get(), testMod.get())
-            gameDirectory = layout.buildDirectory.dir("run/gameTest")
-            logLevel = Level.INFO
-            systemProperty("neoforge.enableGameTest", "true")
+        configurations.named(gameTest.compileClasspathConfigurationName) { extendsFrom(configurations.compileClasspath.get()) }
+        configurations.named(gameTest.runtimeClasspathConfigurationName) { extendsFrom(configurations.runtimeClasspath.get()) }
+
+        extensions.configure<NeoForgeExtension> {
+            val mod = mods.register("magnetic") { sourceSet(sourceSets.main.get()) }
+            val testMod = mods.register("magnetic_test") { sourceSet(gameTest) }
+            runs.register("gameTest") {
+                type = "gameTestServer"
+                sourceSet = gameTest
+                loadedMods.addAll(mod.get(), testMod.get())
+                gameDirectory = layout.buildDirectory.dir("run/gameTest")
+                logLevel = Level.INFO
+                systemProperty("neoforge.enableGameTest", "true")
+            }
         }
-    }
-    afterEvaluate {
-        extensions.getByType<BaseModDevGradleExtension>().configureNeoForge {
-            addModdingDependenciesTo(gameTest)
+        afterEvaluate {
+            extensions.getByType<NeoForgeExtension>().addModdingDependenciesTo(gameTest)
         }
     }
 }
 
-tasks.named<ProcessResources>("processResources") {
-    dependsOn("stonecutterGenerate")
-    if (isFabric) {
-        dependsOn("generateModMetadata")
-    } else {
-        from(generatedResources) {
-            exclude(".cache/**")
-        }
-    }
-}
-
-val bundledCommon: Configuration by configurations.creating {
-    isTransitive = false
-}
-
-tasks.named<Jar>("jar") {
+tasks.jar {
     dependsOn(bundledCommon)
     from({ bundledCommon.map(::zipTree) }) {
         exclude("META-INF/MANIFEST.MF")
     }
 }
 
+val metadataProperties = mapOf(
+    "mod_id" to property("modId").toString(),
+    "mod_name" to property("modId").toString(),
+    "mod_description" to property("description").toString(),
+    "mod_version" to version.toString(),
+    "mod_license" to "GNU General Public License v3.0",
+    "mod_author" to "btwonion",
+    "github" to Magnetic.GITHUB_REPO,
+    "icon" to "assets/magnetic/icon.png",
+    "icon_key" to if (stonecutter.eval(mcVersion, ">=26.3")) "iconFile" else "logoFile",
+    "mc" to property("vers.mcVersionRange").toString(),
+    "fabric_loader" to fabricLoader,
+    "flk" to fabricLanguageKotlin,
+    "fapi" to (dep("fapiMin") ?: dep("fapi")).orEmpty(),
+    "yacl" to dep("yacl").orEmpty(),
+    "modmenu" to dep("modMenu").orEmpty()
+)
+
+tasks.processResources {
+    dependsOn("stonecutterGenerate")
+    inputs.properties(metadataProperties)
+    filesMatching(listOf("fabric.mod.json", "META-INF/neoforge.mods.toml")) { expand(metadataProperties) }
+
+    if (isFabric) {
+        exclude("META-INF/neoforge.mods.toml")
+        if (remap) {
+            exclude("magnetic.classtweaker")
+            filesMatching("fabric.mod.json") { filter { line -> line.takeUnless { "accessWidener" in it } } }
+        }
+    } else {
+        exclude("fabric.mod.json", "magnetic.classtweaker")
+        from(generatedResources) {
+            exclude(".cache/**")
+        }
+    }
+}
+
 repositories {
     mavenCentral()
-    // maven("https://maven.terraformersmc.com")
-    // Replacement of terraformers as long as it is failing
-    maven("https://maven.gnomecraft.net/releases")
+    maven("https://maven.terraformersmc.com/releases")
     maven("https://repo.nyon.dev/releases")
     maven("https://maven.isxander.dev/releases")
     maven("https://maven.neoforged.net/releases/")
-    maven("https://api.modrinth.com/maven") {
-        content {
-            includeGroup("maven.modrinth")
-        }
+    exclusiveContent {
+        forRepository { maven("https://api.modrinth.com/maven") }
+        filter { includeGroup("maven.modrinth") }
     }
 }
 
 dependencies {
-    fun modDependency(artifact: Any, compileOnly: Boolean = false, api: Boolean = false) {
-        val configuration = when {
-            compileOnly && api -> "modstitchModCompileOnlyApi"
-            compileOnly -> "modstitchModCompileOnly"
-            api -> "modstitchModApi"
-            else -> "modstitchModImplementation"
-        }
-        add(configuration, artifact)
-    }
-
-    fun propModDependency(
-        id: String,
-        artifact: (String) -> String,
-        compileOnly: Boolean = false,
-        api: Boolean = false
-    ) {
-        prop("vers.deps.$id") { modDependency(artifact(it), compileOnly, api) }
-    }
-
-    fun propCompileOnlyDependency(id: String, artifact: (String) -> String) {
-        prop("vers.deps.$id") {
-            add("compileOnly", artifact(it)) {
-                isTransitive = false
-            }
-        }
-    }
+    fun mod(configuration: String) =
+        if (remap) "mod${configuration.replaceFirstChar(Char::uppercaseChar)}" else configuration
 
     if (isFabric) {
-        propModDependency("fapi", { "net.fabricmc.fabric-api:fabric-api:$it" }, api = true)
-        modDependency("net.fabricmc:fabric-language-kotlin:$fabricLanguageKotlin")
-        propModDependency("modMenu", { "com.terraformersmc:modmenu:$it" })
-        if (stonecutter.eval(mcVersion, "<1.21.11"))
-            modDependency("me.lucko:fabric-permissions-api:${if (stonecutter.eval(mcVersion, "<=1.21.1")) "0.3.1" else "0.5.0"}", api = true)
+        mod("api")("net.fabricmc.fabric-api:fabric-api:${dep("fapi")}")
+        mod("implementation")("net.fabricmc:fabric-language-kotlin:$fabricLanguageKotlin")
+        mod("implementation")("com.terraformersmc:modmenu:${dep("modMenu")}")
+        dep("permissionsApi")?.let { mod("api")("me.lucko:fabric-permissions-api:$it") }
     } else {
-        propModDependency(
-            "klf",
-            { "dev.nyon:KotlinLangForge:2.11.2-k${libs.versions.kotlin.get()}-$it+neoforge" },
-            api = true
-        )
+        api("dev.nyon:KotlinLangForge:${libs.versions.klf.get()}-k${libs.versions.kotlin.get()}-${dep("klf")}+neoforge")
     }
 
-    propModDependency("yacl", { "dev.isxander:yet-another-config-lib:$it" })
+    val yacl = "dev.isxander:yet-another-config-lib:${dep("yacl")}"
+    if (!isFabric && yacl.endsWith("-fabric")) compileOnly(yacl) { isTransitive = false } else mod("implementation")(yacl)
 
-    propCompileOnlyDependency(
-        "compat.rightClickHarvest"
-    ) { "maven.modrinth:rightclickharvest:$it" }
-    propCompileOnlyDependency(
-        "compat.veinminer"
-    ) { "maven.modrinth:veinminer:$it" }
-    propCompileOnlyDependency(
-        "compat.fallingTree"
-    ) { "maven.modrinth:fallingtree:$it" }
-    propCompileOnlyDependency(
-        "compat.kleeSlabs"
-    ) { "maven.modrinth:kleeslabs:$it" }
-    propCompileOnlyDependency(
-        "compat.balm"
-    ) { "maven.modrinth:balm:$it" }
-    propCompileOnlyDependency(
-        "compat.treeHarvester"
-    ) { "maven.modrinth:tree-harvester:$it" }
-    propCompileOnlyDependency(
-        "compat.collective"
-    ) { "maven.modrinth:collective:$it" }
+    mapOf(
+        "rightClickHarvest" to "rightclickharvest",
+        "veinminer" to "veinminer",
+        "fallingTree" to "fallingtree",
+        "kleeSlabs" to "kleeslabs",
+        "balm" to "balm",
+        "treeHarvester" to "tree-harvester",
+        "collective" to "collective"
+    ).forEach { (id, slug) ->
+        dep("compat.$id")?.let { compileOnly("maven.modrinth:$slug:$it") { isTransitive = false } }
+    }
 
-    modstitchApi(libs.konfig)
-    modstitchJiJ(libs.konfig)
-    modstitchApi(project(":common")) { isTransitive = false }
+    api(libs.konfig)
+    ccJarInJar(libs.konfig)
     bundledCommon(project(":common"))
 
-    // Keep NeoForge's pure JVM suite independent of a loader launch. The
-    // oldest supported NeoForge cannot load the current KotlinLangForge in
-    // ModStitch's JUnit environment; Minecraft-dependent checks are GameTests.
-    if (!isFabric) {
-        testImplementation(platform("org.junit:junit-bom:5.13.4"))
-        testImplementation("org.junit.jupiter:junit-jupiter")
-        testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-    }
+    testImplementation(platform("org.junit:junit-bom:5.13.4"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
-if (!isFabric) {
-    tasks.named<Test>("test") {
-        useJUnitPlatform()
-    }
-}
-
-tasks {
-    withType<KotlinCompile> {
-        compilerOptions {
-            jvmTarget = modstitch.javaVersion.map { JvmTarget.fromTarget(it.toString()) }
-        }
-        dependsOn("stonecutterGenerate")
-    }
+tasks.test {
+    useJUnitPlatform()
 }
 
 configureMagneticRelease(
-    modstitch.finalJarTask.flatMap { it.archiveFile },
+    tasks.named<AbstractArchiveTask>(if (remap) "remapJar" else "jar").flatMap { it.archiveFile },
     if (isFabric) listOf("fabric", "quilt") else listOf("neoforge")
 ) {
     modrinth {
@@ -324,8 +261,7 @@ configureMagneticRelease(
             requires { slug = "fabric-api" }
             requires { slug = "fabric-language-kotlin" }
             optional { slug = "modmenu" }
-            if (stonecutter.eval(mcVersion, "<1.21.11"))
-                optional { slug = "fabric-permissions-api" }
+            if (dep("permissionsApi") != null) optional { slug = "fabric-permissions-api" }
         } else {
             requires { slug = "kotlin-lang-forge" }
         }
@@ -352,18 +288,3 @@ configureMagneticRelease(
         requires { slug = "yacl" }
     }
 }
-
-java {
-    withSourcesJar()
-}
-
-if (isFabric) {
-    tasks.named("sourcesJar") {
-        dependsOn("generateModMetadata")
-    }
-}
-
-fun <T> prop(property: String, block: (String) -> T?): T? =
-    (System.getenv(property) ?: findProperty(property)?.toString())
-        ?.takeUnless(String::isBlank)
-        ?.let(block)

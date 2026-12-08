@@ -40,12 +40,13 @@ repositories {
 
 paperweight.reobfArtifactConfiguration = io.papermc.paperweight.userdev.ReobfArtifactConfiguration.MOJANG_PRODUCTION
 
-val paperLibrary: Configuration by configurations.creating
+val paperLibrary = configurations.create("paperLibrary")
 configurations.implementation { extendsFrom(paperLibrary) }
 
-val bundledCommon: Configuration by configurations.creating {
+val bundledCommon = configurations.create("bundledCommon") {
     isTransitive = false
 }
+configurations.compileOnly { extendsFrom(bundledCommon) }
 
 dependencies {
     paperweight.paperDevBundle(mcVersion)
@@ -53,7 +54,6 @@ dependencies {
     paperLibrary("org.jetbrains.kotlin:kotlin-stdlib:${libs.versions.kotlin.get()}")
     paperLibrary(libs.konfig)
     paperLibrary(libs.kotlinx.serialization.json)
-    implementation(project(":common")) { isTransitive = false }
     bundledCommon(project(":common"))
 
     compileOnly("de.miraculixx:veinminer:2.4.7")
@@ -101,8 +101,8 @@ paperPluginYaml {
 
 // Folia only publishes some patch releases, so it may need a different version than the dev bundle.
 // Read on the project: inside registerTask, property() resolves against the task.
-val foliaVersion = property("vers.foliaVersion").toString()
-runPaper.folia.registerTask {
+val foliaVersion = findProperty("vers.foliaVersion")?.toString()
+if (foliaVersion != null) runPaper.folia.registerTask {
     minecraftVersion(foliaVersion)
 }
 
@@ -163,16 +163,18 @@ val gameTestPort = property("vers.gameTestPort").toString().toInt()
 val runGameTestPaper = registerGameTestServer(
     "runGameTestPaper", "Paper", property("vers.gameTestPaperVersion").toString(), gameTestPort, folia = false
 )
-val runGameTestFolia = registerGameTestServer("runGameTestFolia", "Folia", foliaVersion, gameTestPort + 1, folia = true)
-runGameTestFolia.configure { mustRunAfter(runGameTestPaper) }
+val runGameTestFolia = foliaVersion?.let {
+    registerGameTestServer("runGameTestFolia", "Folia", it, gameTestPort + 1, folia = true)
+}
+runGameTestFolia?.configure { mustRunAfter(runGameTestPaper) }
 
 tasks.register("runGameTest") {
     group = "verification"
     description = "Run Magnetic's gameplay tests on headless Paper and Folia servers"
-    dependsOn(runGameTestPaper, runGameTestFolia)
+    dependsOn(listOfNotNull(runGameTestPaper, runGameTestFolia))
 }
 
-configureMagneticRelease(tasks.jar.flatMap { it.archiveFile }, listOf("paper", "folia", "purpur"))
+configureMagneticRelease(tasks.jar.flatMap { it.archiveFile }, listOfNotNull("paper", foliaVersion?.let { "folia" }, "purpur"))
 
 java {
     withSourcesJar()

@@ -52,10 +52,15 @@ Use the target project path:
 ./gradlew :mod:26.3-neoforge:build
 ```
 
-Obfuscated Minecraft releases such as 1.21.1 use
-`modstitch.platform=fabric-loom-remap` so the Fabric production jar is
-remapped. Unobfuscated 26.x releases use `modstitch.platform=fabric-loom`.
-Both publish the artifact produced by `modstitch.finalJarTask`.
+Each target's `modstitch.platform` property tells ModstitchToolkit which
+loader plugin to apply. Obfuscated Minecraft releases such as 1.21.1 use
+`fabric-loom-remap` and publish the `remapJar` output. Unobfuscated 26.x
+releases use `fabric-loom` and NeoForge targets use `moddevgradle`; both
+publish the `jar` output.
+
+`mod/src/main/resources/magnetic.classtweaker` is the single access source.
+Fabric 26.x targets ship it as is, NeoForge targets convert it into
+`accesstransformer.cfg`, and the remapped 1.21.x Fabric targets need none.
 
 Artifacts are written below each target's `build/libs` directory.
 
@@ -84,10 +89,10 @@ Magnetic's configuration is process-global and Minecraft may run GameTests in
 parallel. Keep config-mutating assertions in the existing shared scenario, or
 provide explicit isolation before introducing another scenario.
 
-When the latest supported Minecraft version changes, move both GameTest source
-sets in `mod/build.gradle.kts`, update the two target dependencies of the root
-`testGameLatest` task, and adapt loader registration code if the GameTest API
-changed. Test classes and metadata must remain outside `src/main` so they are
+When the latest supported Minecraft version changes, move
+`vers.gameTests=true` to the new latest Fabric and NeoForge targets'
+`gradle.properties`, which also moves the root `testGameLatest` task, and adapt
+loader registration code if the GameTest API changed. Test classes and metadata must remain outside `src/main` so they are
 never packaged in release jars. Full details are in `docs/TESTING.md`.
 
 ## Data generation

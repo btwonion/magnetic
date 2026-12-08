@@ -12,6 +12,8 @@
     "icon": "${icon}",
     "license": ["${mod_license}"],
     "environment": "*",
+    "accessWidener": "magnetic.classtweaker",
+    "mixins": ["magnetic.mixins.json", "magnetic.compat.mixins.json"],
     "depends": {
         "fabricloader": ">=${fabric_loader}",
         "fabric-language-kotlin": ">=${flk}",
