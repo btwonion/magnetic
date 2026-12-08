@@ -26,7 +26,6 @@ val loader = if (isFabric) "fabric" else "neoforge"
 val mcVersion = property("vers.mcVersion").toString()
 val mcVersionName = property("vers.versionName").toString()
 val gameTests = findProperty("vers.gameTests") == "true"
-val yaclOptional = findProperty("vers.deps.yaclOptional") == "true"
 val generatedResources = rootProject.layout.projectDirectory.dir("mod/generated/$mcVersionName")
 val classTweaker = rootProject.layout.projectDirectory.file("mod/src/main/resources/magnetic.classtweaker")
 useMagneticVersion(loader)
@@ -175,8 +174,7 @@ val metadataProperties = mapOf(
     "fabric_loader" to fabricLoader,
     "flk" to fabricLanguageKotlin,
     "fapi" to (dep("fapiMin") ?: dep("fapi")).orEmpty(),
-    "yacl" to dep("yacl").orEmpty().let { if (yaclOptional) it.substringBefore('+') else it },
-    "yacl_type" to if (yaclOptional) "optional" else "required",
+    "yacl" to dep("yacl").orEmpty(),
     "modmenu" to dep("modMenu").orEmpty()
 )
 
@@ -225,7 +223,7 @@ dependencies {
     }
 
     val yacl = "dev.isxander:yet-another-config-lib:${dep("yacl")}"
-    if (yaclOptional) compileOnly(yacl) { isTransitive = false } else mod("implementation")(yacl)
+    if (!isFabric && yacl.endsWith("-fabric")) compileOnly(yacl) { isTransitive = false } else mod("implementation")(yacl)
 
     mapOf(
         "rightClickHarvest" to "rightclickharvest",
@@ -267,7 +265,7 @@ configureMagneticRelease(
         } else {
             requires { slug = "kotlin-lang-forge" }
         }
-        if (yaclOptional) optional { slug = "yacl" } else requires { slug = "yacl" }
+        requires { slug = "yacl" }
     }
 
     curseforge {
@@ -287,6 +285,6 @@ configureMagneticRelease(
         } else {
             requires { slug = "kotlinlangforge" }
         }
-        if (yaclOptional) optional { slug = "yacl" } else requires { slug = "yacl" }
+        requires { slug = "yacl" }
     }
 }

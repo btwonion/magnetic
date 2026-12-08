@@ -40,7 +40,6 @@ import dev.nyon.magnetic.extensions.MAGNETIC_PERMISSION
 import net.neoforged.neoforge.server.permission.events.PermissionGatherEvent
 import net.minecraft.commands.Commands
 import net.neoforged.api.distmarker.Dist
-import net.neoforged.fml.ModList
 import net.neoforged.fml.ModLoadingContext
 import net.neoforged.fml.common.Mod
 import net.neoforged.fml.loading.FMLLoader
@@ -65,7 +64,7 @@ object MagneticEntrypoint {
             event.addNodes(MAGNETIC_PERMISSION)
         }
 
-        if (dist == Dist.CLIENT && ModList.get().isLoaded("yet_another_config_lib_v3")) {
+        if (dist == Dist.CLIENT) {
             ModLoadingContext.get().registerExtensionPoint(IConfigScreenFactory::class.java) {
                 IConfigScreenFactory { _, parent -> generateConfigScreen(parent) }
             }
