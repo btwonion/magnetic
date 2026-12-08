@@ -2,13 +2,14 @@ name: build-commit
 
 on:
   push:
+    branches:
+      - master
     paths-ignore:
       - "README.md"
       - "LICENSE"
       - ".gitignore"
       - "changelog.md"
       - ".editorconfig"
-      - "../../fabric/src/*/resources/lang/*"
   pull_request:
     paths-ignore:
       - "README.md"
@@ -16,7 +17,6 @@ on:
       - ".gitignore"
       - "changelog.md"
       - ".editorconfig"
-      - "../../fabric/src/*/resources/lang/*"
   workflow_dispatch:
 
 jobs:
