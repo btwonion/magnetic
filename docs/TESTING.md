@@ -34,9 +34,9 @@ Run a single target while diagnosing a failure:
 
 ```bash
 ./gradlew :common:test
-./gradlew :mod:26.3-fabric:test
-./gradlew :mod:26.3-fabric:runGameTest
-./gradlew :mod:26.3-neoforge:runGameTest
+./gradlew :mod:26.4-fabric:test
+./gradlew :mod:26.4-fabric:runGameTest
+./gradlew :mod:26.4-neoforge:runGameTest
 ./gradlew :paper:26.1:runGameTest
 ```
 

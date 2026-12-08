@@ -17,6 +17,12 @@ buildscript {
     configurations.classpath {
         exclude(group = "me.modmuss50", module = "mod-publish-plugin")
     }
+    // Modstitch 0.8.5 brings Loom 1.15, which cannot parse 26.4's "3.4.3-mojang" LWJGL version.
+    dependencies {
+        constraints {
+            classpath("net.fabricmc:fabric-loom:1.19.7")
+        }
+    }
 }
 
 plugins {
@@ -32,6 +38,7 @@ val isFabric = modstitch.isLoom
 val loader = if (isFabric) "fabric" else "neoforge"
 val mcVersion = property("vers.mcVersion").toString()
 val mcVersionName = property("vers.versionName").toString()
+val yaclOptional = prop("vers.deps.yaclOptional") { it.toBoolean() } ?: false
 val generatedResources =
     rootProject.layout.projectDirectory.dir("mod/generated/$mcVersionName")
 useMagneticVersion(loader)
@@ -64,7 +71,8 @@ modstitch {
         replacementProperties.put("fabric_loader", fabricLoader)
         replacementProperties.put("flk", fabricLanguageKotlin)
         (prop("vers.deps.fapiMin") { it } ?: prop("vers.deps.fapi") { it })?.let { replacementProperties.put("fapi", it) }
-        prop("vers.deps.yacl") { replacementProperties.put("yacl", it) }
+        prop("vers.deps.yacl") { replacementProperties.put("yacl", if (yaclOptional) it.substringBefore('+') else it) }
+        replacementProperties.put("yacl_type", if (yaclOptional) "optional" else "required")
         prop("vers.deps.modMenu") { replacementProperties.put("modmenu", it) }
     }
 
@@ -99,7 +107,7 @@ if (isFabric) {
             client = true
             outputDirectory = generatedResources.asFile
         }
-        if (mcVersionName == "26.3") {
+        if (mcVersionName == "26.4") {
             configureTests {
                 createSourceSet = true
                 modId = "magnetic_test"
@@ -110,7 +118,7 @@ if (isFabric) {
         }
     }
 
-    if (mcVersionName == "26.3") {
+    if (mcVersionName == "26.4") {
         extensions.getByType<SourceSetContainer>().named("gametest") {
             java.setSrcDirs(listOf(
                 rootProject.file("mod/src/gametestCommon/java"),
@@ -138,7 +146,7 @@ if (isFabric) {
     }
 }
 
-if (!isFabric && mcVersionName == "26.3") {
+if (!isFabric && mcVersionName == "26.4") {
     val sourceSets = extensions.getByType<SourceSetContainer>()
     val gameTest = sourceSets.create("gameTest") {
         java.setSrcDirs(listOf(
@@ -259,7 +267,8 @@ dependencies {
         )
     }
 
-    propModDependency("yacl", { "dev.isxander:yet-another-config-lib:$it" })
+    if (yaclOptional) propCompileOnlyDependency("yacl") { "dev.isxander:yet-another-config-lib:$it" }
+    else propModDependency("yacl", { "dev.isxander:yet-another-config-lib:$it" })
 
     propCompileOnlyDependency(
         "compat.rightClickHarvest"
@@ -329,7 +338,7 @@ configureMagneticRelease(
         } else {
             requires { slug = "kotlin-lang-forge" }
         }
-        requires { slug = "yacl" }
+        if (yaclOptional) optional { slug = "yacl" } else requires { slug = "yacl" }
     }
 
     curseforge {
@@ -349,7 +358,7 @@ configureMagneticRelease(
         } else {
             requires { slug = "kotlinlangforge" }
         }
-        requires { slug = "yacl" }
+        if (yaclOptional) optional { slug = "yacl" } else requires { slug = "yacl" }
     }
 }
 

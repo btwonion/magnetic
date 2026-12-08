@@ -36,8 +36,8 @@ tasks {
     register("testGameLatest") {
         group = "verification"
         description = "Run headless gameplay tests on the latest Fabric and NeoForge targets"
-        dependsOn(":mod:26.3-fabric:runGameTest")
-        dependsOn(":mod:26.3-neoforge:runGameTest")
+        dependsOn(":mod:26.4-fabric:runGameTest")
+        dependsOn(":mod:26.4-neoforge:runGameTest")
     }
 
     register("testGamePaper") {

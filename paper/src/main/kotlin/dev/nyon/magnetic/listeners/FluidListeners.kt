@@ -42,6 +42,9 @@ object FluidListeners {
     )
 
     private val storedFluidHolders = ConcurrentHashMap<BlockKey, FluidHolder>()
+    //? if >=26.4
+    //private val ignoredFluids = setOf(Fluid.EMPTY, Fluid.LAVA)
+    //? if <26.4
     private val ignoredFluids = setOf(Fluid.EMPTY, Fluid.LAVA, Fluid.FLOWING_LAVA)
 
     private val bucketEmptyEvent = listen<PlayerBucketEmptyEvent> {

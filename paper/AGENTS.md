@@ -58,12 +58,16 @@ gameplay tests run on the newest:
 | `1.21.1` | 1.21.1              | 1.21 – 1.21.5        | 21   | 1.21.5         |
 | `1.21.6` | 1.21.6              | 1.21.6 – 1.21.11     | 21   | 1.21.11        |
 | `26.1`   | 26.1.1              | 26.1 – 26.3          | 25   | 26.3           |
+| `26.4`   | 26.4                | 26.4                 | 25   | 26.4           |
 
 The ranges follow Paper API breaks. 1.21 is the first release with a
 data-driven enchantment registry. 1.21.6 renamed the registry event that
 registers the Magnetic enchantment from `freeze()` to `compose()`. 26.1 requires
-Java 25. `paper/versions/<target>/gradle.properties` holds each target's
-versions as `vers.*` properties.
+Java 25. 26.4 made `Fluid` a registry type without the flowing variants.
+Folia has not published 26.4 yet, so the `26.4` target leaves out
+`vers.foliaVersion`, which skips its Folia tasks and the Folia release tag.
+`paper/versions/<target>/gradle.properties` holds each target's versions as
+`vers.*` properties.
 
 `paper/src` is the shared source tree. Stonecutter conditional comments such
 as `//? if >=1.21.6` select version-specific code when generating each target's

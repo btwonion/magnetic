@@ -511,7 +511,7 @@ final class PaperGameTestScenarios {
 
         List<Material> blocks = new ArrayList<>();
         for (Material type : Material.values()) {
-            if (type.isBlock() && !type.isAir() && !type.isLegacy()) blocks.add(type);
+            if (!type.isLegacy() && type.isBlock() && !type.isAir()) blocks.add(type);
         }
         List<Column> columns = new ArrayList<>();
         for (Material type : blocks) {
