@@ -22,7 +22,7 @@
         "minecraft": "${mc}"
     },
     "suggests": {
-        "modmenu": "${modmenu}"
+        "modmenu": ">=${modmenu}"
     },
     "entrypoints": {
         "fabric-datagen": ["dev.nyon.magnetic.datagen.DataGenerator"],

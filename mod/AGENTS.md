@@ -124,12 +124,14 @@ all-version generation does not mix outputs. Review and commit generated JSON;
    metadata, Fabric API, YACL, and Mod Menu. Use
    `modstitch.platform=fabric-loom-remap` for obfuscated Minecraft releases
    and `modstitch.platform=fabric-loom` for unobfuscated 26.x releases.
-   Give the previous Fabric target's `vers.mcVersionRange` an upper bound
-   such as `<26.4-`, which also excludes 26.4 snapshots and pre-releases;
-   an open range lets the older jar load and crash on the new version.
+   Leave only the newest target's `vers.mcVersionRange` open-ended, such as
+   `>=26.4`, and cap the previous target below it, such as `>=26.3 <26.4`.
+   Fabric Loader normalizes a pre-release such as 26.4-pre-1 to `26.4-pre.1`.
 3. Add `mod/versions/<version>-neoforge/gradle.properties` with Minecraft
    metadata, NeoForge, YACL, KotlinLangForge, and
    `modstitch.platform=moddevgradle`.
+   Apply the same range rule in Maven syntax, such as `[26.4,)` for the
+   newest target and `[26.3,26.4)` for the previous one.
 4. Compile both targets, using the narrowest Stonecutter condition only when
    Minecraft APIs differ. A pre-release sorts below its release, so
    `>=26.4` is false for a `26.4-pre-1` target; write `>26.3` instead.
