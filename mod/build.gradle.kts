@@ -169,7 +169,6 @@ val metadataProperties = mapOf(
     "mod_author" to "btwonion",
     "github" to Magnetic.GITHUB_REPO,
     "icon" to "assets/magnetic/icon.png",
-    "icon_key" to if (stonecutter.eval(mcVersion, ">=26.3")) "iconFile" else "logoFile",
     "mc" to property("vers.mcVersionRange").toString(),
     "fabric_loader" to fabricLoader,
     "flk" to fabricLanguageKotlin,

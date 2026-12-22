@@ -11,7 +11,8 @@ authors = "${mod_author}"
 description = '''
 ${mod_description}
 '''
-${icon_key} = "${icon}"
+logoFile = "${icon}"
+iconFile = "${icon}"
 
 [[dependencies.${mod_id}]]
 modId = "minecraft"
